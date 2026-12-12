@@ -1,0 +1,20 @@
+{
+  "name": "semillas-de-amor-backend",
+  "version": "1.0.0",
+  "description": "Backend Node.js + Express con SEP-1 (KYB), SEP-10/JWT, SEP-12 (KYC) y donaciones trazables en Stellar Testnet",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^13.1.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2"
+  }
+}
