@@ -18,6 +18,15 @@ import {
   getTraceableDonations,
   submitTraceableDonation,
 } from './stellar.js';
+import {
+  createMilestoneEscrow,
+  donateViaTreasury,
+  getContractsOverview,
+  getTreasuryStats,
+  listMilestoneEscrows,
+  refundMilestoneEscrow,
+  releaseMilestoneEscrow,
+} from './soroban.js';
 
 const app = express();
 
@@ -40,7 +49,7 @@ app.use(
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || config.allowedOrigins.includes(origin)) {
+      if (!origin || config.allowedOriginPattern.test(origin)) {
         return callback(null, true);
       }
       return callback(new Error('Origen no permitido por CORS'));
@@ -233,6 +242,89 @@ app.get('/api/donations', async (_req, res) => {
   } catch (err) {
     console.error('[ERROR] /api/donations GET:', err.message);
     return res.status(502).json({ error: 'No se pudo consultar el historial en Horizon Testnet.' });
+  }
+});
+
+// =======================================
+// CONTRATOS SOROBAN: TREASURY Y ESCROWS
+// =======================================
+
+app.get('/api/contracts', async (_req, res) => {
+  try {
+    const overview = getContractsOverview();
+    if (!overview.deployed) {
+      return res.json({ overview, treasury: null, escrows: [] });
+    }
+    const [treasury, escrows] = await Promise.all([
+      getTreasuryStats(),
+      listMilestoneEscrows(),
+    ]);
+    return res.json({ overview, treasury, escrows });
+  } catch (err) {
+    console.error('[ERROR] /api/contracts:', err.message);
+    return res.status(502).json({ error: 'No se pudo consultar el estado de los contratos Soroban.' });
+  }
+});
+
+app.post('/api/contracts/treasury/donate', requireAuth, async (req, res) => {
+  const { donorSecret, campaignId, amountXlm } = req.body || {};
+  const { record } = getCustomerByAccount(req.authAccount);
+
+  if (!record || record.status !== 'ACCEPTED') {
+    return res.status(403).json({
+      error: 'Debes tener KYC SEP-12 aprobado (ACCEPTED) para donar al contrato Treasury.',
+    });
+  }
+
+  try {
+    const result = await donateViaTreasury({
+      donorSecret: String(donorSecret || ''),
+      campaignId,
+      amountXlm,
+    });
+    return res.status(201).json(result);
+  } catch (err) {
+    console.error('[ERROR] /api/contracts/treasury/donate:', err.message);
+    return res.status(400).json({ error: err.message || 'Error donando al contrato Treasury.' });
+  }
+});
+
+app.post('/api/contracts/escrow', async (req, res) => {
+  const { milestone, amountXlm, beneficiary } = req.body || {};
+  try {
+    const result = await createMilestoneEscrow({ milestone, amountXlm, beneficiary });
+    return res.status(201).json(result);
+  } catch (err) {
+    console.error('[ERROR] /api/contracts/escrow:', err.message);
+    return res.status(400).json({ error: err.message || 'Error creando escrow por hito.' });
+  }
+});
+
+app.post('/api/contracts/escrow/:id/release', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'ID de escrow invalido.' });
+  }
+  try {
+    const result = await releaseMilestoneEscrow(id);
+    return res.json({ escrowId: id, status: 'Released', ...result });
+  } catch (err) {
+    console.error('[ERROR] /api/contracts/escrow/release:', err.message);
+    return res.status(400).json({ error: err.message || 'Error liberando escrow.' });
+  }
+});
+
+app.post('/api/contracts/escrow/:id/refund', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'ID de escrow invalido.' });
+  }
+  try {
+    const result = await refundMilestoneEscrow(id);
+    return res.json({ escrowId: id, status: 'Refunded', ...result });
+  } catch (err) {
+    console.error('[ERROR] /api/contracts/escrow/refund:', err.message);
+    return res.status(400).json({ error: err.message || 'Error reembolsando escrow.' });
   }
 });
 
