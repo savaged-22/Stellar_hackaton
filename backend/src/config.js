@@ -20,14 +20,14 @@ function resolveJwtSecret() {
 }
 
 export const config = {
-  host: '127.0.0.1',
+  // TODO(security): En producción, escuchar detrás de un reverse proxy TLS y no exponer directamente en 0.0.0.0.
+  // Habilitado en 0.0.0.0 únicamente para consumo en red local (LAN) durante la hackatón.
+  host: process.env.HOST || '0.0.0.0',
   port: Number(process.env.PORT || 4000),
   jwtSecret: resolveJwtSecret(),
   jwtExpiresIn: '1h',
-  allowedOrigins: [
-    'http://127.0.0.1:3000',
-    'http://localhost:3000',
-  ],
+  allowedOriginPattern:
+    /^http:\/\/(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}|100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\.\d{1,3}\.\d{1,3}):(3000|3001)$/,
   horizonUrl: 'https://horizon-testnet.stellar.org',
   friendbotUrl: 'https://friendbot.stellar.org',
   dataDir: path.resolve(__dirname, '../.data'),
